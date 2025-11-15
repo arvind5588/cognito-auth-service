@@ -1,0 +1,159 @@
+service: ${env:SERVICE_NAME, 'cognito-auth-service'}
+
+useDotenv: true
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  region: ${env:AWS_REGION, 'us-east-1'}
+  stage: ${opt:stage, env:STAGE, 'dev'}
+  environment:
+    USER_POOL_ID: ${env:USER_POOL_ID, ''}
+    CLIENT_ID: ${env:CLIENT_ID, ''}
+    REGION: ${env:AWS_REGION, 'us-east-1'}
+    AWS_REGION: ${env:AWS_REGION, 'us-east-1'}
+    STAGE: ${self:provider.stage}
+    ALLOWED_ORIGINS: ${env:ALLOWED_ORIGINS, '*'}
+    JWT_ISSUER: ${env:JWT_ISSUER, ''}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - cognito-idp:AdminInitiateAuth
+            - cognito-idp:AdminCreateUser
+            - cognito-idp:AdminSetUserPassword
+            - cognito-idp:SignUp
+            - cognito-idp:InitiateAuth
+          Resource: 
+            - !GetAtt CognitoUserPool.Arn
+
+functions:
+  signup:
+    handler: src/handlers/auth.signup
+    events:
+      - http:
+          path: auth/signup
+          method: post
+          cors: 
+            origin: ${env:ALLOWED_ORIGINS, '*'}
+            headers:
+              - Content-Type
+              - X-Amz-Date
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Security-Token
+
+  login:
+    handler: src/handlers/auth.login
+    events:
+      - http:
+          path: auth/login
+          method: post
+          cors: 
+            origin: ${env:ALLOWED_ORIGINS, '*'}
+            headers:
+              - Content-Type
+              - X-Amz-Date
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Security-Token
+
+  refreshToken:
+    handler: src/handlers/auth.refreshToken
+    events:
+      - http:
+          path: auth/refresh
+          method: post
+          cors: 
+            origin: ${env:ALLOWED_ORIGINS, '*'}
+            headers:
+              - Content-Type
+              - X-Amz-Date
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Security-Token
+
+  verifyToken:
+    handler: src/handlers/auth.verifyToken
+    events:
+      - http:
+          path: auth/verify
+          method: post
+          cors: 
+            origin: ${env:ALLOWED_ORIGINS, '*'}
+            headers:
+              - Content-Type
+              - X-Amz-Date
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Security-Token
+
+resources:
+  Resources:
+    CognitoUserPool:
+      Type: AWS::Cognito::UserPool
+      Properties:
+        UserPoolName: ${self:service}-user-pool-${self:provider.stage}
+        UsernameAttributes:
+          - email
+        AutoVerifiedAttributes:
+          - email
+        Policies:
+          PasswordPolicy:
+            MinimumLength: 8
+            RequireUppercase: true
+            RequireLowercase: true
+            RequireNumbers: true
+            RequireSymbols: true
+        Schema:
+          - Name: email
+            Required: true
+            Mutable: false
+          - Name: name
+            Required: true
+            Mutable: true
+        EmailConfiguration:
+          EmailSendingAccount: COGNITO_DEFAULT
+
+    CognitoUserPoolClient:
+      Type: AWS::Cognito::UserPoolClient
+      Properties:
+        ClientName: ${self:service}-client-${self:provider.stage}
+        UserPoolId: !Ref CognitoUserPool
+        ExplicitAuthFlows:
+          - ADMIN_NO_SRP_AUTH
+          - ALLOW_REFRESH_TOKEN_AUTH
+        GenerateSecret: false
+        RefreshTokenValidity: 30
+        AccessTokenValidity: 1
+        IdTokenValidity: 1
+        TokenValidityUnits:
+          RefreshToken: days
+          AccessToken: hours
+          IdToken: hours
+
+  Outputs:
+    UserPoolId:
+      Value: !Ref CognitoUserPool
+      Description: Cognito User Pool ID
+      Export:
+        Name: ${self:service}-UserPoolId-${self:provider.stage}
+    
+    UserPoolClientId:
+      Value: !Ref CognitoUserPoolClient
+      Description: Cognito User Pool Client ID
+      Export:
+        Name: ${self:service}-UserPoolClientId-${self:provider.stage}
+    
+    UserPoolArn:
+      Value: !GetAtt CognitoUserPool.Arn
+      Description: Cognito User Pool ARN
+      Export:
+        Name: ${self:service}-UserPoolArn-${self:provider.stage}
+    
+    ApiEndpoint:
+      Value: !Sub https://${AWS::ApiGateway::RestApi}.execute-api.${AWS::Region}.amazonaws.com/${self:provider.stage}
+      Description: API Gateway endpoint URL
+      Export:
+        Name: ${self:service}-ApiEndpoint-${self:provider.stage}

@@ -1,0 +1,41 @@
+{
+  "name": "cognito-auth-service",
+  "version": "1.0.0",
+  "description": "AWS Cognito authentication service with Serverless",
+  "main": "index.js",
+  "scripts": {
+    "deploy": "serverless deploy",
+    "deploy:prod": "serverless deploy --stage prod",
+    "remove": "serverless remove",
+    "remove:prod": "serverless remove --stage prod",
+    "logs:signup": "serverless logs -f signup -t",
+    "logs:login": "serverless logs -f login -t",
+    "logs:refresh": "serverless logs -f refreshToken -t",
+    "logs:verify": "serverless logs -f verifyToken -t",
+    "info": "serverless info",
+    "info:prod": "serverless info --stage prod",
+    "test": "node test/test-api.js",
+    "test:local": "serverless offline start --httpPort 3000",
+    "setup:env": "node scripts/setup-env.js",
+    "setup:full": "npm run deploy && npm run setup:env",
+    "clean": "rm -rf .serverless node_modules/.cache"
+  },
+  "keywords": [
+    "aws",
+    "cognito",
+    "serverless",
+    "authentication"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.450.0",
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1",
+    "jsonwebtoken": "^9.0.2",
+    "jwk-to-pem": "^2.0.5"
+  },
+  "devDependencies": {
+    "serverless": "^3.36.0"
+  }
+}
